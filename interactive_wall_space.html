@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Space & Portal Voyage</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #000;
+    overflow: hidden;
+    width: 100vw;
+    height: 100vh;
+    cursor: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="mainCanvas"></canvas>
+
+<script src="scenes/rick_portal.js"></script>
+<script src="scenes/space_voyage.js"></script>
+
+<script>
+const canvas = document.getElementById('mainCanvas');
+const ctx = canvas.getContext('2d', { alpha: false });
+
+let settings = {
+  scene: 5, // Default to Space Voyage
+  speed: 3.0
+};
+
+const palettes = {
+  cyber: ['#06b6d4', '#8b5cf6', '#d946ef', '#3b82f6']
+};
+
+let detectedHands = [];
+let rickPortal = new RickPortalScene();
+let spaceVoyage = new SpaceVoyageScene();
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  if (rickPortal) rickPortal.resize(canvas.width, canvas.height);
+  if (spaceVoyage) spaceVoyage.resize(canvas.width, canvas.height);
+}
+window.addEventListener('resize', resize);
+
+function render() {
+  const w = canvas.width;
+  const h = canvas.height;
+
+  if (settings.scene === 4) {
+    rickPortal.render(ctx, canvas, settings, palettes, null, 0, 0, null, detectedHands);
+  } else if (settings.scene === 5) {
+    spaceVoyage.render(ctx, canvas, settings, palettes, null, 0, 0, null, detectedHands);
+  } else {
+    // Fallback/Clear
+    ctx.fillStyle = 'black';
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  requestAnimationFrame(render);
+}
+
+window.addEventListener('message', (e) => {
+  if (e.data.type === 'settings') {
+    const oldScene = settings.scene;
+    settings = { ...settings, ...e.data.settings };
+    if (oldScene !== settings.scene) {
+      if (settings.scene === 4) rickPortal.init(canvas);
+      if (settings.scene === 5) spaceVoyage.init(canvas, settings);
+    }
+  } else if (e.data.type === 'command') {
+    if (e.data.command === 'fullscreen') {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+      else document.exitFullscreen();
+    }
+  } else if (e.data.type === 'frame') {
+    if (e.data.hands) detectedHands = e.data.hands;
+    if (e.data.frame) e.data.frame.close();
+  }
+});
+
+document.addEventListener('dblclick', () => {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+  else document.exitFullscreen();
+});
+
+// Initial Setup
+resize();
+rickPortal.init(canvas);
+spaceVoyage.init(canvas, settings);
+requestAnimationFrame(render);
+</script>
+</body>
+</html>

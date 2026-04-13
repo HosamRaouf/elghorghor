@@ -1,0 +1,7 @@
+.idea/
+.DS_Store
+.qodo/
+*.log
+__pycache__/
+node_modules/
+stray_robot.glb

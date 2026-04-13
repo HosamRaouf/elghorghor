@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wall Control Panel</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #0f0f13;
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .header {
+      background: #1e1e24;
+      padding: 16px 24px;
+      border-bottom: 1px solid #333;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .header h1 {
+      font-size: 18px;
+      font-weight: 700;
+      background: linear-gradient(90deg, #06b6d4, #8b5cf6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .btn {
+      background: linear-gradient(135deg, #8b5cf6, #06b6d4);
+      border: none;
+      border-radius: 6px;
+      color: white;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+
+    .btn:hover {
+      opacity: 0.8;
+    }
+
+    .btn.secondary {
+      background: #333;
+    }
+
+    .main-content {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .video-panel {
+      flex: 1;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: #000;
+    }
+
+    .video-container {
+      position: relative;
+      width: 100%;
+      max-width: 640px;
+    }
+
+    video {
+      width: 100%;
+      border-radius: 12px;
+      border: 2px solid #333;
+      transform: scaleX(-1);
+      display: block;
+    }
+
+    #mappingCanvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 10;
+      cursor: crosshair;
+      display: block;
+      /* Always block to catch mouse events, but transparent */
+      background: transparent;
+      transform: scaleX(-1);
+    }
+
+    .stats {
+      margin-top: 16px;
+      display: flex;
+      gap: 20px;
+      background: #1e1e24;
+      padding: 12px 24px;
+      border-radius: 8px;
+      border: 1px solid #333;
+    }
+
+    .stat-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .stat-val {
+      font-size: 20px;
+      font-weight: 700;
+      color: #22c55e;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-lbl {
+      font-size: 10px;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-top: 4px;
+    }
+
+    .controls-panel {
+      width: 320px;
+      background: #18181c;
+      border-left: 1px solid #333;
+      padding: 24px;
+      overflow-y: auto;
+    }
+
+    .control-group {
+      margin-bottom: 24px;
+    }
+
+    .control-group label {
+      display: block;
+      font-size: 12px;
+      color: #94a3b8;
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: #06b6d4;
+    }
+
+    .color-presets {
+      display: flex;
+      gap: 8px;
+    }
+
+    .color-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+
+    .color-btn:hover {
+      transform: scale(1.1);
+    }
+
+    .color-btn.active {
+      border-color: white;
+    }
+
+    .scene-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    #pathList {
+      margin-top: 10px;
+    }
+
+    .path-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #2a2a32;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      margin-bottom: 4px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="header">
+    <h1>Interactive Wall Studio: Control Panel</h1>
+    <div style="display:flex; gap:8px;">
+      <button class="btn secondary" id="btnFullscreenOut">Fullscreen Output</button>
+      <button class="btn" id="btnOpenOut">Launch Output Window</button>
+    </div>
+  </div>
+
+  <div class="main-content">
+    <div class="video-panel">
+      <div class="video-container">
+        <video id="video" autoplay playsinline muted></video>
+      </div>
+      <div class="stats">
+        <div class="stat-card">
+          <div class="stat-val" id="fpsCapture">0</div>
+          <div class="stat-lbl">Capture FPS</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="fpsSent">0</div>
+          <div class="stat-lbl">Sent FPS</div>
+        </div>
+      </div>
+      <div class="control-group" style="margin-top:12px;">
+        <label>Manual Drawing Board (Draw to Wall)</label>
+        <div id="drawBoardWrap"
+          style="width:100%; aspect-ratio:4/3; background:#000; border:1px solid #333; border-radius:8px; overflow:hidden; position:relative; cursor:crosshair;">
+          <canvas id="controlCanvas" style="width:100%; height:100%; display:block;"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls-panel">
+      <div class="control-group">
+        <label>Mapping & Layers</label>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <button class="btn secondary" id="btnToggleMapping">Enter Mapping Mode</button>
+          <div id="mappingControls"
+            style="display:none; flex-direction:column; gap:8px; background:#1e1e24; padding:12px; border-radius:8px; border:1px solid #333;">
+            <div style="font-size:10px; color:#888; margin-bottom:4px;">
+              Draw on the <strong>output screen</strong>.<br>
+              <strong>Click:</strong> Corner point<br>
+              <strong>Drag:</strong> Curve handles<br>
+              <strong>Shift+Click:</strong> Close shape<br>
+              <strong>Ctrl+Z:</strong> Undo<br>
+            </div>
+            <button class="btn" style="background:#ef4444; font-size:10px; padding:4px 8px;" id="btnClearPaths">Clear
+              All Layers</button>
+            <div id="layerList" style="display:flex; flex-direction:column; gap:8px; margin-top:8px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <label>Particle Density</label>
+        <input type="range" id="density" min="1000" max="15000" value="5000" step="500">
+      </div>
+      <div class="control-group">
+        <label>Motion Sensitivity</label>
+        <input type="range" id="sensitivity" min="0.1" max="5.0" value="2.0" step="0.1">
+      </div>
+      <div class="control-group">
+        <label>Scene</label>
+        <div class="scene-grid">
+          <button class="btn scene-btn" data-scene="1" style="opacity:1; border:2px solid white">Particle Flow</button>
+          <button class="btn scene-btn" data-scene="2"
+            style="opacity:0.5; background:linear-gradient(45deg, #f0f, #0ff); border:2px solid transparent">Acid
+            Silhouette</button>
+          <button class="btn scene-btn" data-scene="3"
+            style="opacity:0.5; background:linear-gradient(45deg, #00ffff, #ffffff); border:2px solid transparent; color:black;">Cyan
+            Goku</button>
+          <button class="btn scene-btn" data-scene="4"
+            style="opacity:0.5; background:linear-gradient(45deg, #39ff14, #000); border:2px solid transparent;">Rick
+            Portal</button>
+          <button class="btn scene-btn" data-scene="5"
+            style="opacity:0.5; background:linear-gradient(45deg, #000, #4cc9f0); border:2px solid transparent;">Space
+            Voyage</button>
+          <button class="btn scene-btn" data-scene="6"
+            style="opacity:0.5; background:linear-gradient(45deg, #fcd34d, #f59e0b); border:2px solid transparent; color:black;">⚡
+            Audio Electricity</button>
+          <button class="btn scene-btn" data-scene="7"
+            style="opacity:0.5; background:linear-gradient(45deg, #ec4899, #8b5cf6); border:2px solid transparent; color:white;">💥
+            Sonic Ripples</button>
+          <button class="btn scene-btn" data-scene="8"
+            style="opacity:0.5; background:linear-gradient(45deg, #0c4a6e, #06b6d4); border:2px solid transparent; color:white; font-family:monospace;">💻
+            Jarvis 3D Hub</button>
+          <button class="btn scene-btn" data-scene="9"
+            style="opacity:0.5; background:linear-gradient(45deg, #000, #fff); border:2px solid transparent; color:white;">✨
+            AI Visionary</button>
+        </div>
+      </div>
+      <div class="control-group">
+        <label>AI Visual Prompt</label>
+        <input type="text" id="aiPrompt" placeholder="Describe a style: e.g. 'Neon Galaxy', 'Oil Paint', 'Glitch'"
+          style="width: 100%; padding: 8px; background: #000; border: 1px solid #444; color: #0ff; outline: none;">
+      </div>
+      <div class="control-group">
+        <label>Color Palette</label>
+        <div class="color-presets">
+          <button class="color-btn active" data-palette="cyber"
+            style="background: linear-gradient(45deg, #06b6d4, #8b5cf6)"></button>
+          <button class="color-btn" data-palette="fire"
+            style="background: linear-gradient(45deg, #ef4444, #f59e0b)"></button>
+          <button class="color-btn" data-palette="matrix"
+            style="background: linear-gradient(45deg, #10b981, #047857)"></button>
+          <button class="color-btn" data-palette="ice"
+            style="background: linear-gradient(45deg, #e0f2fe, #38bdf8)"></button>
+        </div>
+      </div>
+      <div class="control-group">
+        <label>Base Audio Volume (Noise gate)</label>
+        <input type="range" id="baseVolume" min="0.0" max="0.5" value="0.1" step="0.01">
+      </div>
+      <div class="control-group">
+        <label>Trail Fade (Dissipation)</label>
+        <input type="range" id="fade" min="0.01" max="0.2" value="0.08" step="0.01">
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
+
+  <script>
+    let outWin = null;
+    const broadcastChannel = new BroadcastChannel('wall_studio');
+    const video = document.getElementById('video');
+    const maskCanvas = document.createElement('canvas'); // Offscreen canvas for segmentation
+    maskCanvas.width = 640;
+    maskCanvas.height = 480;
+    const maskCtx = maskCanvas.getContext('2d');
+    let isRunning = false;
+    let framesCaptured = 0;
+    let framesSent = 0;
+    let currentSettings = {
+      scene: 1,
+      palette: 'cyber',
+      density: 5000,
+      sensitivity: 2.0,
+      fade: 0.08,
+      baseVolume: 0.1,
+      aiPrompt: ''
+    };
+
+    // Event listener for AI Prompt
+    document.getElementById('aiPrompt').addEventListener('input', (e) => {
+      currentSettings.aiPrompt = e.target.value;
+      broadcastChannel.postMessage({ type: 'settings_update', settings: currentSettings });
+    });
+
+    // ====== LAYER MANAGEMENT ======
+    let layers = [];
+    let isMappingMode = false;
+
+    function renderLayerList() {
+      const list = document.getElementById('layerList');
+      list.innerHTML = '';
+
+      if (layers.length === 0) {
+        list.innerHTML = '<div style="color:#666; font-size:11px; font-style:italic;">No layers yet. Draw on the output screen.</div>';
+        return;
+      }
+
+      layers.forEach(layer => {
+        const item = document.createElement('div');
+        item.style.background = '#2a2a32';
+        item.style.padding = '8px';
+        item.style.borderRadius = '6px';
+        item.style.display = 'flex';
+        item.style.flexDirection = 'column';
+        item.style.gap = '6px';
+
+        // Top row: Name and Delete button
+        const topRow = document.createElement('div');
+        topRow.style.display = 'flex';
+        topRow.style.justifyContent = 'space-between';
+        topRow.style.alignItems = 'center';
+
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.value = layer.name;
+        nameInput.style.background = '#1e1e24';
+        nameInput.style.border = '1px solid #444';
+        nameInput.style.color = '#fff';
+        nameInput.style.padding = '4px';
+        nameInput.style.borderRadius = '4px';
+        nameInput.style.fontSize = '12px';
+        nameInput.style.flex = '1';
+        nameInput.style.marginRight = '8px';
+        nameInput.onchange = (e) => {
+          broadcastChannel.postMessage({ type: 'update_layer', layerId: layer.id, name: e.target.value });
+        };
+
+        const delBtn = document.createElement('button');
+        delBtn.innerHTML = '&times;';
+        delBtn.title = 'Delete Layer';
+        delBtn.style.background = 'none';
+        delBtn.style.color = '#ef4444';
+        delBtn.style.border = 'none';
+        delBtn.style.cursor = 'pointer';
+        delBtn.style.fontSize = '16px';
+        delBtn.onclick = () => {
+          broadcastChannel.postMessage({ type: 'delete_layer', layerId: layer.id });
+        };
+
+        topRow.appendChild(nameInput);
+        topRow.appendChild(delBtn);
+
+        // Bottom row: Scene dropdown and Select button
+        const botRow = document.createElement('div');
+        botRow.style.display = 'flex';
+        botRow.style.justifyContent = 'space-between';
+        botRow.style.alignItems = 'center';
+        botRow.style.gap = '8px';
+
+        const sceneSelect = document.createElement('select');
+        sceneSelect.style.background = '#1e1e24';
+        sceneSelect.style.border = '1px solid #444';
+        sceneSelect.style.color = '#fff';
+        sceneSelect.style.padding = '4px';
+        sceneSelect.style.borderRadius = '4px';
+        sceneSelect.style.fontSize = '11px';
+        sceneSelect.style.flex = '1';
+
+        const scenes = { 1: 'Particle Flow', 2: 'Acid Silhouette', 3: 'Cyan Goku', 4: 'Rick Portal', 5: 'Space Voyage', 6: '⚡ Audio Electricity', 7: '💥 Sonic Ripples', 8: '💻 Jarvis 3D Hub' };
+        for (let k in scenes) {
+          const opt = document.createElement('option');
+          opt.value = k;
+          opt.textContent = scenes[k];
+          if (layer.scene == k) opt.selected = true;
+          sceneSelect.appendChild(opt);
+        }
+        sceneSelect.onchange = (e) => {
+          broadcastChannel.postMessage({ type: 'update_layer', layerId: layer.id, scene: parseInt(e.target.value) });
+        };
+
+        const selBtn = document.createElement('button');
+        selBtn.textContent = 'Select in Output';
+        selBtn.style.background = '#06b6d4';
+        selBtn.style.color = 'black';
+        selBtn.style.fontWeight = '600';
+        selBtn.style.border = 'none';
+        selBtn.style.borderRadius = '4px';
+        selBtn.style.padding = '4px 8px';
+        selBtn.style.fontSize = '10px';
+        selBtn.style.cursor = 'pointer';
+        selBtn.onclick = () => {
+          broadcastChannel.postMessage({ type: 'select_layer', layerId: layer.id });
+        };
+
+        botRow.appendChild(sceneSelect);
+        botRow.appendChild(selBtn);
+
+        item.appendChild(topRow);
+        item.appendChild(botRow);
+        list.appendChild(item);
+      });
+    }
+
+    document.getElementById('btnToggleMapping').addEventListener('click', () => {
+      isMappingMode = !isMappingMode;
+      document.getElementById('mappingControls').style.display = isMappingMode ? 'flex' : 'none';
+      document.getElementById('btnToggleMapping').textContent = isMappingMode ? 'Exit Mapping Mode' : 'Enter Mapping Mode';
+      broadcastChannel.postMessage({ type: 'toggle_mapping', enabled: isMappingMode });
+    });
+
+    document.getElementById('btnClearPaths').addEventListener('click', () => {
+      if (confirm('Are you sure you want to delete ALL layers?')) {
+        broadcastChannel.postMessage({ type: 'clear_layers' });
+      }
+    });
+
+    // Listen for layer updates from output window
+    broadcastChannel.addEventListener('message', (e) => {
+      const data = e.data;
+      if (data.type === 'layers_update') {
+        layers = data.layers;
+        renderLayerList();
+      }
+    });
+
+    const poseTracker = new Pose({
+      locateFile: (file) => {
+        return `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`;
+      }
+    });
+    poseTracker.setOptions({
+      modelComplexity: 0,
+      smoothLandmarks: true,
+      enableSegmentation: true,
+      smoothSegmentation: false,
+      minDetectionConfidence: 0.5,
+      minTrackingConfidence: 0.5
+    });
+    poseTracker.onResults(onResults);
+
+    const camera = new Camera(video, {
+      onFrame: async () => {
+        framesCaptured++;
+        await poseTracker.send({ image: video });
+      },
+      width: 640,
+      height: 480
+    });
+    camera.start();
+    isRunning = true;
+
+    // Robust masking: MediaPipe's mask is often grayscale. 
+    // This helper ensures it becomes a true alpha mask.
+    const tempMaskCanvas = document.createElement('canvas');
+    tempMaskCanvas.width = 640;
+    tempMaskCanvas.height = 480;
+    const tempMaskCtx = tempMaskCanvas.getContext('2d');
+
+    function onResults(results) {
+      if (!outWin || outWin.closed) return;
+
+      maskCtx.clearRect(0, 0, maskCanvas.width, maskCanvas.height);
+
+      if (!results.poseLandmarks) {
+        createImageBitmap(maskCanvas).then(bitmap => {
+          outWin.postMessage({ type: 'frame', frame: bitmap, hands: [] }, '*', [bitmap]);
+          framesSent++;
+        }).catch(e => { });
+        return;
+      }
+
+      // 1. SILHOUETTE MASKING (Robust Grayscale-to-Alpha)
+      if (results.segmentationMask) {
+        tempMaskCtx.clearRect(0, 0, 640, 480);
+        tempMaskCtx.drawImage(results.segmentationMask, 0, 0, 640, 480);
+        
+        // Ensure grayscale mask is converted to true alpha
+        const mData = tempMaskCtx.getImageData(0, 0, 640, 480);
+        const d = mData.data;
+        for (let i = 0; i < d.length; i += 4) {
+          d[i + 3] = d[i]; // Copy Red to Alpha
+        }
+        tempMaskCtx.putImageData(mData, 0, 0);
+
+        // Clear and draw image
+        maskCtx.save();
+        maskCtx.clearRect(0, 0, maskCanvas.width, maskCanvas.height);
+        maskCtx.drawImage(results.image, 0, 0, maskCanvas.width, maskCanvas.height);
+        maskCtx.globalCompositeOperation = 'destination-in';
+        maskCtx.drawImage(tempMaskCanvas, 0, 0, maskCanvas.width, maskCanvas.height);
+        maskCtx.restore();
+      } else {
+        maskCtx.clearRect(0, 0, maskCanvas.width, maskCanvas.height);
+        maskCtx.drawImage(results.image, 0, 0, maskCanvas.width, maskCanvas.height);
+      }
+
+      // 2. COORDINATE MAPPING & PROXIES
+      let detectedHands = [];
+      const mx = (v) => ({ x: 1.0 - v.x, y: v.y }); // Mirroring function
+
+      if (results.poseLandmarks) {
+        const lm = results.poseLandmarks;
+        
+        const createFullHandProxy = (wrist, thumb, index, pinky) => {
+          let hand = new Array(21).fill(null).map(() => mx(wrist));
+          if (thumb) hand[4] = mx(thumb);
+          if (index) {
+            const mIndex = mx(index);
+            const mWrist = mx(wrist);
+            hand[8] = mIndex;
+            hand[9] = { x: (mWrist.x + mIndex.x) / 2, y: (mWrist.y + mIndex.y) / 2 };
+            
+            if (thumb) {
+                const mThumb = mx(thumb);
+                const dist = Math.sqrt(Math.pow(mIndex.x - mThumb.x, 2) + Math.pow(mIndex.y - mThumb.y, 2));
+                hand.isPinching = dist < 0.08;
+            }
+          }
+          if (pinky) hand[20] = mx(pinky);
+          return hand;
+        };
+
+        // Left Hand (Pose 15)
+        if (lm[15] && lm[15].visibility > 0.4) {
+          detectedHands.push(createFullHandProxy(lm[15], lm[21], lm[19], lm[17]));
+        }
+        // Right Hand (Pose 16)
+        if (lm[16] && lm[16].visibility > 0.4) {
+          detectedHands.push(createFullHandProxy(lm[16], lm[22], lm[20], lm[18]));
+        }
+      }
+
+      createImageBitmap(maskCanvas).then(bitmap => {
+        outWin.postMessage({ 
+          type: 'frame', 
+          frame: bitmap, 
+          hands: detectedHands,
+          pose: results.poseLandmarks ? results.poseLandmarks.map(p => mx(p)) : null
+        }, '*', [bitmap]);
+        framesSent++;
+      }).catch(e => { });
+    }
+
+    setInterval(() => {
+      document.getElementById('fpsCapture').textContent = framesCaptured;
+      document.getElementById('fpsSent').textContent = framesSent;
+      framesCaptured = 0;
+      framesSent = 0;
+    }, 1000);
+
+    document.getElementById('btnOpenOut').addEventListener('click', () => {
+      if (outWin && !outWin.closed) {
+        outWin.focus();
+        return;
+      }
+      const url = location.href.replace('interactive_wall_control.html', 'interactive_wall_output.html');
+      outWin = window.open(url, 'WallOutput', 'width=1280,height=720,menubar=no,toolbar=no');
+
+      setTimeout(sendSettings, 1000);
+    });
+
+    document.getElementById('btnFullscreenOut').addEventListener('click', () => {
+      if (outWin && !outWin.closed) {
+        outWin.postMessage({ type: 'command', command: 'fullscreen' }, '*');
+        broadcastChannel.postMessage({ type: 'command', command: 'fullscreen' });
+      }
+    });
+
+    function sendSettings() {
+      const msg = { type: 'settings', settings: currentSettings };
+      if (outWin && !outWin.closed) {
+        outWin.postMessage(msg, '*');
+      }
+      broadcastChannel.postMessage(msg);
+    }
+
+    document.getElementById('density').addEventListener('input', e => { currentSettings.density = parseInt(e.target.value); sendSettings(); });
+    document.getElementById('sensitivity').addEventListener('input', e => { currentSettings.sensitivity = parseFloat(e.target.value); sendSettings(); });
+    document.getElementById('fade').addEventListener('input', e => { currentSettings.fade = parseFloat(e.target.value); sendSettings(); });
+    document.getElementById('baseVolume').addEventListener('input', e => { currentSettings.baseVolume = parseFloat(e.target.value); sendSettings(); });
+
+    document.querySelectorAll('.color-btn').forEach(btn => {
+      btn.addEventListener('click', e => {
+        document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active'));
+        e.target.classList.add('active');
+        currentSettings.palette = e.target.getAttribute('data-palette');
+        sendSettings();
+      });
+    });
+
+    document.getElementById('aiPrompt').addEventListener('input', (e) => {
+      currentSettings.aiPrompt = e.target.value;
+      sendSettings();
+    });
+
+    document.querySelectorAll('.scene-btn').forEach(btn => {
+      btn.addEventListener('click', e => {
+        document.querySelectorAll('.scene-btn').forEach(b => {
+          b.style.opacity = '0.5';
+          b.style.border = '2px solid transparent';
+        });
+        e.target.style.opacity = '1';
+        e.target.style.border = '2px solid white';
+        currentSettings.scene = parseInt(e.target.getAttribute('data-scene'));
+        sendSettings();
+      });
+    });
+
+    // ====== MANUAL DRAWING BOARD ======
+    const ctrlCanvas = document.getElementById('controlCanvas');
+    const ctrlCtx = ctrlCanvas.getContext('2d');
+    let isManualDrawing = false;
+
+    function resizeCtrlCanvas() {
+      ctrlCanvas.width = ctrlCanvas.offsetWidth;
+      ctrlCanvas.height = ctrlCanvas.offsetHeight;
+    }
+    window.addEventListener('resize', resizeCtrlCanvas);
+    setTimeout(resizeCtrlCanvas, 100);
+
+    ctrlCanvas.addEventListener('mousedown', (e) => {
+      isManualDrawing = true;
+      handleManualMove(e);
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (isManualDrawing) {
+        isManualDrawing = false;
+        broadcastChannel.postMessage({ type: 'manual_pointer', pos: null });
+      }
+    });
+
+    ctrlCanvas.addEventListener('mousemove', (e) => {
+      if (isManualDrawing) handleManualMove(e);
+    });
+
+    function handleManualMove(e) {
+      const rect = ctrlCanvas.getBoundingClientRect();
+      const x = (e.clientX - rect.left) / rect.width;
+      const y = (e.clientY - rect.top) / rect.height;
+
+      // Local feedback (Cyan dots)
+      ctrlCtx.fillStyle = '#0ff';
+      ctrlCtx.fillRect(e.clientX - rect.left - 2, e.clientY - rect.top - 2, 4, 4);
+
+      // Visual Fade
+      ctrlCtx.fillStyle = 'rgba(0,0,0,0.05)';
+      ctrlCtx.fillRect(0, 0, ctrlCanvas.width, ctrlCanvas.height);
+
+      broadcastChannel.postMessage({ type: 'manual_pointer', pos: { x, y } });
+    }
+
+  </script>
+</body>
+
+</html>
